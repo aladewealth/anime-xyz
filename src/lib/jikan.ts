@@ -93,12 +93,30 @@ function asList<T>(value: T[] | null | undefined): T[] {
   return Array.isArray(value) ? value : [];
 }
 
-export async function searchAnime(query: string, type: "anime" | "manga" = "anime"): Promise<JikanAnime[]> {
-  if (!query.trim()) return [];
+export interface JikanSearchPage {
+  items: JikanAnime[];
+  page: number;
+  hasNextPage: boolean;
+}
+
+export async function searchAnimePage(
+  query: string,
+  type: "anime" | "manga" = "anime",
+  page = 1,
+): Promise<JikanSearchPage> {
+  if (!query.trim()) return { items: [], page, hasNextPage: false };
   const json = await fetchJson<JikanResponse<JikanAnime[]>>(
-    `${BASE_URL}/${type}?q=${encodeURIComponent(query)}&limit=10&sfw=true`
+    `${BASE_URL}/${type}?q=${encodeURIComponent(query)}&page=${page}&limit=25&sfw=true`
   );
-  return asList(json.data);
+  return {
+    items: asList(json.data),
+    page,
+    hasNextPage: Boolean(json.pagination?.has_next_page),
+  };
+}
+
+export async function searchAnime(query: string, type: "anime" | "manga" = "anime"): Promise<JikanAnime[]> {
+  return (await searchAnimePage(query, type, 1)).items;
 }
 
 export async function getTopAnime(type: "anime" | "manga" = "anime", page = 1): Promise<JikanAnime[]> {
