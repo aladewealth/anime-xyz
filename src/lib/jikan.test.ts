@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getRecommendations, getTopAnime, searchAnime } from "./jikan";
+import { getRecommendations, getTopAnime, searchAnime, searchAnimePage } from "./jikan";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -33,6 +33,26 @@ describe("jikan client", () => {
 
     await expect(searchAnime("naruto")).resolves.toEqual([{ mal_id: 2, title: "Naruto" }]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns paginated search metadata for loading the complete catalog", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [{ mal_id: 3, title: "One Piece" }],
+          pagination: { last_visible_page: 4, has_next_page: true },
+        }),
+      })
+    );
+
+    await expect(searchAnimePage("one piece", "anime", 2)).resolves.toEqual({
+      items: [{ mal_id: 3, title: "One Piece" }],
+      page: 2,
+      hasNextPage: true,
+    });
   });
 
   it("throws when the database does not return a usable response", async () => {
